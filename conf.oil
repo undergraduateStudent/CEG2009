@@ -67,11 +67,14 @@ CPU mySystem {
       MODEL = MEGA_328p;
     };
 
-
     LIB = ARDUINO {
-      SDK_BOARD = UNO;   			/* Used to select Board: UNO or NANO */
-      VARIANT = CC {				/* Used to select vendor: CC or ORG */
-        VERSION = "1.8.15";  };		/* Create libarduino.a */
+      /* Used to select Board: UNO or NANO */
+      SDK_BOARD = UNO;
+      /* Used to select vendor: CC or ORG */
+      VARIANT = CC {
+        VERSION = "1.8.15";
+      };
+      /* Create libarduino.a */
       STAND_ALONE = TRUE;
     };
 
@@ -87,24 +90,50 @@ CPU mySystem {
     APP_SRC  = "debug.cpp";	/* debug file */
   };
 
-  TASK Task1 {
-  	
-  	
-  	
-    PRIORITY = 1;		/* Low Priority */
-    SCHEDULE = NON;
-    AUTOSTART = TRUE;
-    STACK = SHARED;
-    ACTIVATION = 1;
+  COUNTER SystemTimer {
+    MINCYCLE = 1;
+    MAXALLOWEDVALUE = 65535;
+    TICKSPERBASE = 1;
+    TYPE = HARDWARE {
+      SYSTEM_TIMER = TRUE;
+      PRIORITY     = 1;
+      DEVICE       = "TIMER1_COMPA";
+    };
+    SECONDSPERTICK = 0.001;
   };
   
-  TASK Task2 {
-    PRIORITY = 2;		/* High Priority */
-    SCHEDULE = NON;
+  ALARM AlarmActivateTask1 {	/* User Defined string */
+    COUNTER = SystemTimer;		/* Tick input from SystemTimer */
+    
+    ACTION = ALARMCALLBACK {		/* Action to ActivateTask 1 */
+      //TASK = Task1;
+      ALARMCALLBACKNAME = "task1_alarm_callback"; };
+      
+    AUTOSTART = TRUE {
+      ALARMTIME = 400;
+   	  CYCLETIME = 1000; };			/* No AutoStart*/
+   	
+  };   
+  
+  TASK Task1 {
+    PRIORITY = 1;		/* Low Priority */
+    SCHEDULE = FULL;
     AUTOSTART = FALSE;
     STACK = SHARED;
     ACTIVATION = 1;
   };
   
+  TASK Task2 {
+	PRIORITY = 2;		/* High Priority */
+	SCHEDULE = FULL;
+    AUTOSTART = TRUE;
+    STACK = SHARED;
+    ACTIVATION = 1;
+  };
   
+  ISR ButtonISR {
+	CATEGORY = 2;
+	SOURCE = "INT0"; 			/* Vector Name from Arduino */
+	/* PRIORITY = 1 ; */		/* Not for arduino, already fixed hardware PRIORITY */
+  }; 
 };

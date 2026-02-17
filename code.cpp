@@ -59,9 +59,9 @@
 
 extern "C" {
 
-
 /* External Functions */
 extern void serial_print(char const * msg);
+extern void interrupt_button(void);
 
 /* Local Variables */
 boolean   volatile stk_wrong = false;
@@ -86,6 +86,7 @@ void StartupHook(void) {
 
 void idle_hook(void)
 {
+  uint32_t counter = 0;
   OsEE_addr volatile curr_sp = osEE_get_SP();
 
   if ( main_sp == 0 ) {
@@ -99,23 +100,56 @@ void idle_hook(void)
     serialEventRun();
   }
   sei();
-
+  counter++;
 }
 
 void setup(void)
 {
-
 	/* initialize the digital pin as an output. */
+	/* arduino functions */
 	pinMode(LED_RED_1, OUTPUT);
 	digitalWrite(LED_RED_1, LOW);
+
+	pinMode(LED_RED_2, OUTPUT);
+	digitalWrite(LED_RED_2, LOW);
+
+	pinMode(LED_RED_3, OUTPUT);
+	digitalWrite(LED_RED_3, LOW);
+
+	pinMode(LED_RED_4, OUTPUT);
+	digitalWrite(LED_RED_4, LOW);
 
 	pinMode(LED_GREEN, OUTPUT);
 	digitalWrite(LED_GREEN, LOW);
 
+	pinMode(BUTTON, INPUT);
+	/* Arduino has no API to change the INTO edge without re-init INT function name again" */
+	/* attachInterrupt(digitalPinToInterrupt(button), ButtonISR, FALLING); */
+	/* Use direct register configuration
+	 * 	External Interrupt Control Register A
+	 *	Bits		7 	6 	5	4	3		2		1		0
+	 *	EICRA		-	-	-	-	ISC11	ISC10	ISC01	ISC00
+	 *
+	 *		ISC Bit Settings
+	 *		ISCx1	ISCx0	DESCRIPTION
+	 *			0		0	Low level of INTx generates an interrupt request
+	 *			0		1	Any logic change on INTx generates an interrupt request
+	 *			1		0	The falling edge of INTx generates an interrupt request
+	 *			1		1	The rising edge of INTx generates an interrupt request
+	 *
+	 *	External Interrupt Mask Register
+	 *	Bits		7 	6 	5	4	3	2	1		0
+	 *	EIMSK		-	-	-	-	-	-	INT1	INT0
+	 *
+	 *	External Interrupt Flag Register
+	 *	Bits		7 	6 	5	4	3	2	1		0
+	 *  EIFR		-	-	-	-	-	-	INTF1	INTF0
+	 */
+	EICRA |= (1 << ISC01);    /* Trigger INT0 on falling edge */
+	EIMSK |= (1 << INT0);     /* Enable external interrupt INT0 */
+
 	Serial.begin(115200);
 
-	/* Testing only*/
-	Serial.println("Hello OSEK-Arduino!");
 }
 
 int main(void)

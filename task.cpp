@@ -60,53 +60,35 @@
 extern "C" {
 
 /* External Functions */
+extern void task1_alarm_callback(void);
+extern void long_operation(int led_buf);
 extern void serial_print(char const * msg);
 
 /* TASKs Declarations */
 DeclareTask(Task1);
 DeclareTask(Task2);
 
+/* ISR Declarations */
+ISR2(ButtonISR);
+
 /* Local Variables */
-
-/* size of integer, 2 bytes, 16 bits = 65535 max */
-#define MAX_COUNT 10946			//Estimation for 1 second
-int task_count = 0;
-
-int task1_delay = 0;			//task1 delay first
-int green_state = 0;			//led green state
-
-int task2_delay = MAX_COUNT;  	//task2 delayed later
-int red1_state = 0;				//led red1 state
+int alarm1_cnt=0;		/* No. of count - alarm 1 activated */
+int task2_cnt=0;		/* No. of count - task 2 activated */
+int button_cnt=0;		/* No. of count - button activated */
 
 
+/*************************************************************
+ *  \Function	Task1
+ *  \brief		This function configured in OIL.
+ *              Task1 activated by Alarm.
+ *              Task1 blinks Led red 1 to 4 in sequence
+ *************************************************************/
 TASK(Task1)
 {
-	if (task1_delay >= MAX_COUNT) {
-
-		task1_delay = 0;
-
-		if (green_state == 0){
-			green_state =1;
-			digitalWrite(LED_GREEN, HIGH);
-		}
-
-		else {
-			green_state = 0;
-			digitalWrite(LED_GREEN, LOW);
-		}
-
-		//For debug purpose
-		task_count++;
-		Serial.print(task_count);
-		Serial.println("Task1");
-
-		//ActivateTask(Task2);
-
-		}
-
-	else {task1_delay++;}
-
-	ActivateTask(Task2);
+	long_operation(LED_RED_1);
+	long_operation(LED_RED_2);
+	long_operation(LED_RED_3);
+	long_operation(LED_RED_4);
 
 	TerminateTask();		/* OSEE -  TerminateTask function */
 };
@@ -114,35 +96,80 @@ TASK(Task1)
 /*************************************************************
  *  \Function	Task2
  *  \brief		This function configured in OIL.
- *              Task 2 is a dummy task
+ *              Task2 activated by button.
+ *              Based different configration in OIL
+ *              Task2 can pre-empt Task1
  *************************************************************/
 TASK(Task2)
 {
-	if (task2_delay >= MAX_COUNT){
 
-		task2_delay = 0;
+	task2_cnt++;
+	long_operation(LED_GREEN);
 
-		if (red1_state == 0){
-			red1_state = 1;
-			digitalWrite(LED_RED_1, HIGH);
-		}
-		else {
-			red1_state = 0;
-			digitalWrite(LED_RED_1, LOW);
-		}
 
-		task_count++;
-		Serial.print(task_count);
-		Serial.println("Task2");
 
-	}
-	else {task2_delay++;}
+	/****************************************
+	 *  Print Report - Arduino Print function
+	 *  Note: Main will perform 1st print,
+	 *        then follows by Task2 only.
+	 ****************************************/
+	/* Print Output "Alarm1: X Button: X Task2: X" */
+	Serial.print("Alarm1: ");		/* arduino - Print string */
+	Serial.print(alarm1_cnt);		/* arduino - Print variable */
+	Serial.print(" Button: ");		/* arduino - Print string */
+	Serial.print(button_cnt);		/* arduino - Print variable */
+	Serial.print(" Task2: ");		/* arduino - Print string */
+	Serial.println(task2_cnt);		/* arduino - Print variable and move to new line*/
 
-	ActivateTask(Task1);
+	TerminateTask();				/* OSEE -  TerminateTask function */
 
-	TerminateTask();		/* OSEE -  TerminateTask function */
 };
 
+/*************************************************************
+ *  \Function	task1_alarm_callback
+ *  \brief		This function configured in OIL.
+ *              Alarm_Callback function loop forever
+ *************************************************************/
+void task1_alarm_callback(void) {
+	alarm1_cnt++;
+	ActivateTask(Task1);
+}
+
+/*************************************************************
+ *  \Function	ButtonISR
+ *  \brief		This function receives interrupt from Pin 2.
+ *              increment button_cnt, Activate Task2
+ *************************************************************/
+ISR2(ButtonISR)
+{
+	button_cnt++;
+	ActivateTask(Task2);
+
+}
+
+/*************************************************************
+ *  \Function	long_operation
+ *  \brief		This function simulate long operation
+ *              input led is used as indicator
+ *
+ *  Caution: Using delay() carefully,
+ *           it may cause delay to other tasks,
+ *           timing becomes inaccurate !!!
+ *************************************************************/
+void long_operation(int led_buf)
+{
+	noInterrupts();					/* arduino - disable all interrupts */
+	digitalWrite(led_buf, HIGH);	/* arduino - digitalWrite pin */
+	interrupts();					/* arduino - enable all interrupts */
+
+	delay(500);						/* arduino - delay in ms */
+
+	noInterrupts();					/* arduino - disable all interrupts */
+	digitalWrite(led_buf, LOW);		/* arduino - digitalWrite pin */
+	interrupts();					/* arduino - enable all interrupts */
+
+	delay(500);						/* arduino - delay in ms */
+}
 
 
 }	/* extern "C" */
